@@ -1,0 +1,57 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: rustup toolchain install stable --profile minimal
+
+      - name: Run Windows tests
+        run: cargo +stable test --locked
+
+      - name: Package installer
+        run: ./scripts/package_windows.ps1
+
+      - name: Verify install and uninstall
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem 'target/dist/*-setup.exe' | Select-Object -First 1
+          $installDir = Join-Path $env:RUNNER_TEMP 'json-arbor-install-check'
+          $install = Start-Process $setup.FullName -ArgumentList '/S', "/D=$installDir" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer failed with exit code $($install.ExitCode)." }
+
+          $installedExe = Join-Path $installDir 'json-arbor.exe'
+          $metadata = cargo +stable metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          $builtExe = Join-Path $metadata.target_directory 'x86_64-pc-windows-msvc/release/json-arbor.exe'
+          if ((Get-FileHash $installedExe).Hash -ne (Get-FileHash $builtExe).Hash) {
+            throw 'Installed executable differs from the build.'
+          }
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'JSON Arbor.lnk'
+          if (!(Test-Path $shortcut)) { throw 'Start Menu shortcut was not created.' }
+          $launch = Start-Process $installedExe -ArgumentList '--help' -Wait -PassThru
+          if ($launch.ExitCode -ne 0) { throw "Executable failed with exit code $($launch.ExitCode)." }
+
+          $uninstall = Start-Process (Join-Path $installDir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $installedExe) -or (Test-Path $shortcut)) {
+            throw 'Uninstaller did not remove the executable and shortcut.'
+          }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: JSON-Arbor-Windows-x64
+          path: target/dist/*-setup.exe
+          if-no-files-found: error
+          compression-level: 0
