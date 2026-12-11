@@ -3,6 +3,7 @@ name: Windows installer
 on:
   push:
     branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -59,3 +60,31 @@ jobs:
           path: target/dist/*-setup.exe
           if-no-files-found: error
           compression-level: 0
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: JSON-Arbor-Windows-x64
+
+      - name: Publish installer to GitHub Releases
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer="JSON-Arbor-${GITHUB_REF_NAME#v}-windows-x64-setup.exe"
+          if [[ ! -f "$installer" ]]; then
+            echo "The tag must match the version in Cargo.toml. Expected $installer."
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "$installer" --verify-tag \
+            --title "JSON Arbor $GITHUB_REF_NAME" --notes-file - <<'NOTES'
+          下载下方的 `.exe` 可在 Windows 10 / 11 x64 上安装 JSON Arbor。
+
+          安装程序按当前用户安装，并创建开始菜单快捷方式。安装包暂未做代码签名。
+          NOTES

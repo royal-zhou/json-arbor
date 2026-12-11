@@ -17,7 +17,7 @@ cargo run --release -- --demo 200000
 
 ## Windows 安装包
 
-在 GitHub 的 [Actions](https://github.com/royal-zhou/json-arbor/actions/workflows/windows-installer.yml) 打开成功的 **Windows installer** 构建，下载 **JSON-Arbor-Windows-x64**，解压后运行其中的 `-setup.exe`。安装包适用于 Windows 10 / 11 x64，按当前用户安装并创建开始菜单快捷方式。
+在 GitHub 的 [Releases](https://github.com/royal-zhou/json-arbor/releases/latest) 下载 `JSON-Arbor-*-windows-x64-setup.exe` 后直接运行。安装包适用于 Windows 10 / 11 x64，按当前用户安装并创建开始菜单快捷方式。
 
 在配有 Rust stable、Visual Studio C++ 构建工具、Windows SDK 和 NSIS 的 Windows x64 环境中，也可在 PowerShell 运行 `./scripts/package_windows.ps1`，安装包会生成在 `target/dist/`。
 
