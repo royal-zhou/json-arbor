@@ -41,12 +41,16 @@ jobs:
           }
           $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'JSON Arbor.lnk'
           if (!(Test-Path $shortcut)) { throw 'Start Menu shortcut was not created.' }
+          $uninstallExe = Join-Path $installDir 'Uninstall.exe'
+          $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\JSON Arbor'
+          $registered = Get-ItemPropertyValue -Path $uninstallKey -Name UninstallString
+          if ($registered -ne ('"{0}"' -f $uninstallExe)) { throw 'Uninstaller registration is incorrect.' }
           $launch = Start-Process $installedExe -ArgumentList '--help' -Wait -PassThru
           if ($launch.ExitCode -ne 0) { throw "Executable failed with exit code $($launch.ExitCode)." }
 
-          $uninstall = Start-Process (Join-Path $installDir 'Uninstall.exe') -ArgumentList '/S' -Wait -PassThru
-          if ($uninstall.ExitCode -ne 0 -or (Test-Path $installedExe) -or (Test-Path $shortcut)) {
-            throw 'Uninstaller did not remove the executable and shortcut.'
+          $uninstall = Start-Process $uninstallExe -ArgumentList '/S' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0 -or (Test-Path $installedExe) -or (Test-Path $shortcut) -or (Test-Path $uninstallKey)) {
+            throw 'Uninstaller did not remove the executable, shortcut, and uninstall entry.'
           }
 
       - uses: actions/upload-artifact@v6
